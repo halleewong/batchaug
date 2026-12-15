@@ -176,7 +176,9 @@ def bench_one_rand_gaussian_smooth(B, C, S, repeats):
     vol = torch.rand(B, C, S, S, S, device="cuda")
     batch = {"vol": vol}
 
-    ba_t = batchaug.RandGaussianSmoothd(keys=["vol"], prob=1.0)
+    # padding_mode=None matches MONAI's implicit zero-padding (BatchAug now
+    # defaults to "reflect"); pin it here for a fair like-for-like timing.
+    ba_t = batchaug.RandGaussianSmoothd(keys=["vol"], prob=1.0, padding_mode=None)
     ba_ms = cuda_timer(lambda: ba_t(batch), repeats=repeats)
 
     monai_t = monai.transforms.RandGaussianSmoothd(keys=["vol"], prob=1.0)
@@ -191,7 +193,9 @@ def bench_one_rand_gaussian_sharpen(B, C, S, repeats):
     vol = torch.rand(B, C, S, S, S, device="cuda")
     batch = {"vol": vol}
 
-    ba_t = batchaug.RandGaussianSharpend(keys=["vol"], prob=1.0)
+    # padding_mode=None matches MONAI's implicit zero-padding (BatchAug now
+    # defaults to "reflect"); pin it here for a fair like-for-like timing.
+    ba_t = batchaug.RandGaussianSharpend(keys=["vol"], prob=1.0, padding_mode=None)
     ba_ms = cuda_timer(lambda: ba_t(batch), repeats=repeats)
 
     monai_t = monai.transforms.RandGaussianSharpend(keys=["vol"], prob=1.0)
@@ -206,7 +210,11 @@ def bench_one_rand_simulate_low_resolution(B, C, S, repeats):
     vol = torch.rand(B, C, S, S, S, device="cuda")
     batch = {"vol": vol}
 
-    ba_t = batchaug.RandSimulateLowResolutiond(keys=["vol"], prob=1.0, zoom_range=(0.5, 1.0))
+    # downsample_mode="nearest" matches MONAI's default (BatchAug now defaults to
+    # "nearest-exact"); pin it here so the timing comparison uses the same resampler.
+    ba_t = batchaug.RandSimulateLowResolutiond(
+        keys=["vol"], prob=1.0, zoom_range=(0.5, 1.0), downsample_mode="nearest"
+    )
     ba_ms = cuda_timer(lambda: ba_t(batch), repeats=repeats)
 
     monai_t = monai.transforms.RandSimulateLowResolutiond(keys=["vol"], prob=1.0, zoom_range=(0.5, 1.0))
