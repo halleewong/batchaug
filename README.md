@@ -16,18 +16,20 @@ See [docs/gallery.md](docs/gallery.md) for per-transform visualizations with the
 
 ## Comparison with Other Libraries
 
-| Library | 2D | 3D | Batched<sup>1</sup> | GPU |
-|---------|----|----|---------|-----|
-| [torchvision](https://github.com/pytorch/vision) | ✅ | ❌ | ❌ | ○ |
-| [kornia](https://github.com/kornia/kornia) | ✅ | ○ | ✅ | ✅ |
-| [batchgenerators](https://github.com/MIC-DKFZ/batchgenerators) | ✅ | ✅ | ✅ | ❌ |
-| [TorchIO](https://github.com/TorchIO-project/torchio) | ✅ | ✅ | ❌ | ✅ |
-| [monai](https://github.com/Project-MONAI/MONAI) | ✅ | ✅ | ❌ | ○ |
-| **batchaug** | ❌ | ✅ | ✅ | ✅ |
+| Library | 2D | 3D | Batched<sup>1</sup> | GPU | Triton |
+|---------|----|----|---------|-----|--------|
+| [torchvision](https://github.com/pytorch/vision) | ✅ | ❌ | ❌ | ○ | ❌ |
+| [kornia](https://github.com/kornia/kornia) | ✅ | ○ | ✅ | ✅ | ❌ |
+| [MONAI](https://github.com/Project-MONAI/MONAI) | ✅ | ✅ | ❌ | ○ | ❌ |
+| [batchgenerators](https://github.com/MIC-DKFZ/batchgenerators) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| [TorchIO](https://github.com/TorchIO-project/torchio)<sup>2</sup> | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **batchaug** | ❌ | ✅ | ✅ | ✅ | ✅ |
 
 ○ = partial support
 
 <sup>1</sup> accepts a batch of examples as input with shape `B C H W D` and samples augmentation parameters independently for each example
+
+<sup>2</sup> batched and GPU support are in TorchIO v2 (pre-release); see [per-instance augmentation](https://docs.torchio.org/2.0/concepts/per-instance-augmentation/)
 
 ## Installation
 
