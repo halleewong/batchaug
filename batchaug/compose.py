@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 
+from .base import BatchTransform
 from .pytorch.geometric.affine import monai_affine_to_theta
 
 
@@ -116,6 +117,16 @@ class Compose:
     def __call__(
         self, data: dict[str, torch.Tensor],
     ) -> dict[str, torch.Tensor]:
+        # Choose the backend ONCE for the whole pipeline, from the input device.
+        # Triton kernels require CUDA; on any non-CUDA device, route every
+        # transform to its pure-PyTorch implementation (device-agnostic).
+        if data:
+            use_pt = next(iter(data.values())).device.type != "cuda"
+            for t in self.transforms:
+                inner = getattr(t, "transform", None)
+                if isinstance(inner, BatchTransform):
+                    inner._use_pytorch_fallback = use_pt
+
         if not self.lazy:
             # Eager mode — simple sequential application.
             d = dict(data)
