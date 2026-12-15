@@ -41,10 +41,11 @@ cd batchaug
 pip install -e .
 ```
 
-To also install test dependencies:
+To also install test dependencies and run the tests (requires a CUDA GPU):
 
 ```
 pip install -e ".[test]"
+python -m pytest tests/ -v
 ```
 
 ## Usage
@@ -261,11 +262,3 @@ MONAI convolves with implicit zero-padding, so voxels within `kernel_size // 2` 
 
 Pass `padding_mode=None` to reproduce MONAI exactly.
 
-
-# Development
-
-## Run Tests
-
-```
-python -m pytest tests/ -v
-```
