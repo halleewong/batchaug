@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use BatchAug in your research, please cite the paper it was developed for."
+title: "BatchAug: Batched GPU augmentations for 3D medical imaging"
+authors:
+  - family-names: Wong
+    given-names: Hallee E.
+repository-code: "https://github.com/halleewong/batchaug"
+preferred-citation:
+  type: article
+  title: "Segmento: Flexible In-Context Segmentation of 3D Biomedical Imaging Datasets"
+  authors:
+    - family-names: Wong
+      given-names: Hallee E.
+    - family-names: Chollet
+      given-names: Etienne
+    - family-names: Dey
+      given-names: Neel
+    - family-names: Hoopes
+      given-names: Andrew
+    - family-names: Guttag
+      given-names: John
+    - family-names: Dalca
+      given-names: Adrian V.
+  year: 2026
+  journal: "arXiv preprint arXiv:2612.18696"
+  url: "https://arxiv.org/abs/2612.18696"

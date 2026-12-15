@@ -262,3 +262,16 @@ MONAI convolves with implicit zero-padding, so voxels within `kernel_size // 2` 
 
 Pass `padding_mode=None` to reproduce MONAI exactly.
 
+## Citation
+
+If you use BatchAug in your research, please cite the paper it was developed for:
+
+```bibtex
+@article{wong2026segmento,
+  title={Segmento: Flexible In-Context Segmentation of 3D Biomedical Imaging Datasets},
+  author={Wong, Hallee E. and Chollet, Etienne and Dey, Neel and Hoopes, Andrew and Guttag, John and Dalca, Adrian V.},
+  journal={arXiv preprint arXiv:2612.18696},
+  year={2026}
+}
+```
+
