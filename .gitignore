@@ -2,13 +2,15 @@ notes
 examples/*.log
 examples/**/*.log
 examples/*.err
+*.sbatch
+examples/local/
 *.bak
 *.tar.gz
 examples/*/combined.gif
 examples/gifs_multi/
 examples/data/
 examples/gifs+brain/pngs
-tests/test_randconv_vs_interseg3d.py
+tests/local/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
