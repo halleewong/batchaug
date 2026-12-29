@@ -94,3 +94,4 @@ class TestRandZoomBfloat16:
         out = t(vol_bf16)
         assert out.dtype == torch.bfloat16
         assert not torch.isnan(out).any()
+        assert not torch.isinf(out).any()

@@ -106,6 +106,14 @@ class TestRandFlipNonSquare:
         assert not torch.isnan(out).any()
 
 
+class TestRandFlipBfloat16:
+    def test_exact_and_preserves_dtype(self, vol_bf16):
+        t = batchaug.RandFlip(prob=1.0, spatial_axis=0)
+        out = t(vol_bf16)
+        assert out.dtype == torch.bfloat16
+        assert torch.equal(out, torch.flip(vol_bf16, dims=[2]))
+
+
 class TestRandFlipToAffine:
     def test_to_affine_single_axis(self, device):
         B = 3

@@ -141,6 +141,7 @@ class TestRandGaussianSharpenBfloat16:
         result = t(vol_bf16)
         assert result.dtype == torch.bfloat16
         assert not torch.isnan(result).any()
+        assert not torch.isinf(result).any()
 
 
 class TestRandGaussianSharpenDefaultPadding:
