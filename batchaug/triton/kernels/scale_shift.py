@@ -5,6 +5,8 @@ import torch
 import triton
 import triton.language as tl
 
+from .reduce import REDUCE_BLOCK_SIZE, reduction_tile_size
+
 
 # ---------------------------------------------------------------------------
 # Batched sum + sum-of-squares reduction (for std/mean computation)
@@ -13,31 +15,35 @@ import triton.language as tl
 @triton.jit
 def _batched_sum_sumsq_kernel(
     input_ptr,
-    sum_ptr,       # (n_groups,) output
-    sumsq_ptr,     # (n_groups,) output
-    N_per_group: tl.constexpr,
-    stride_group,
+    sum_ptr,       # (n_groups, n_tiles) output
+    sumsq_ptr,     # (n_groups, n_tiles) output
+    N_per_group,
+    n_tiles,
+    TILE_SIZE: tl.constexpr,
     BLOCK_SIZE: tl.constexpr,
 ):
-    """Compute sum and sum-of-squares over N_per_group elements per group.
+    """Compute the sum and sum-of-squares of one tile of one group.
 
-    Grid: (n_groups,). Each program reduces one group.
+    Grid: (n_groups, n_tiles).
     """
     group_id = tl.program_id(0)
-    base = group_id * stride_group
+    tile_id = tl.program_id(1)
+
+    base = group_id * N_per_group
 
     local_sum = tl.zeros([BLOCK_SIZE], dtype=tl.float32)
     local_sumsq = tl.zeros([BLOCK_SIZE], dtype=tl.float32)
 
-    for start in range(0, N_per_group, BLOCK_SIZE):
-        offsets = start + tl.arange(0, BLOCK_SIZE)
+    for start in range(0, TILE_SIZE, BLOCK_SIZE):
+        offsets = tile_id * TILE_SIZE + start + tl.arange(0, BLOCK_SIZE)
         mask = offsets < N_per_group
         vals = tl.load(input_ptr + base + offsets, mask=mask, other=0.0).to(tl.float32)
-        local_sum += tl.where(mask, vals, 0.0)
-        local_sumsq += tl.where(mask, vals * vals, 0.0)
+        local_sum += vals
+        local_sumsq += vals * vals
 
-    tl.store(sum_ptr + group_id, tl.sum(local_sum, axis=0))
-    tl.store(sumsq_ptr + group_id, tl.sum(local_sumsq, axis=0))
+    out = group_id * n_tiles + tile_id
+    tl.store(sum_ptr + out, tl.sum(local_sum, axis=0))
+    tl.store(sumsq_ptr + out, tl.sum(local_sumsq, axis=0))
 
 
 def batched_sum_sumsq(
@@ -45,21 +51,27 @@ def batched_sum_sumsq(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute per-group sum and sum-of-squares.
 
-    Tensor must be contiguous and viewed as ``(n_groups, N_per_group)``.
+    Tensor must be contiguous and viewed as ``(n_groups, N_per_group)``. Large
+    groups are split into tiles that are reduced in parallel.
 
     Returns:
         ``(sums, sumsqs)`` each of shape ``(n_groups,)`` in float32.
     """
     assert tensor.is_contiguous()
-    sums = torch.zeros(n_groups, device=tensor.device, dtype=torch.float32)
-    sumsqs = torch.zeros(n_groups, device=tensor.device, dtype=torch.float32)
-    BLOCK_SIZE = 1024
-    _batched_sum_sumsq_kernel[(n_groups,)](
+    TILE_SIZE = reduction_tile_size(N_per_group)
+    n_tiles = triton.cdiv(N_per_group, TILE_SIZE)
+    sums = torch.empty(n_groups * n_tiles, device=tensor.device, dtype=torch.float32)
+    sumsqs = torch.empty(n_groups * n_tiles, device=tensor.device, dtype=torch.float32)
+    _batched_sum_sumsq_kernel[(n_groups, n_tiles)](
         tensor, sums, sumsqs,
-        N_per_group, N_per_group,
-        BLOCK_SIZE=BLOCK_SIZE,
+        N_per_group, n_tiles,
+        TILE_SIZE=TILE_SIZE,
+        BLOCK_SIZE=REDUCE_BLOCK_SIZE,
     )
-    return sums, sumsqs
+    if n_tiles == 1:
+        return sums, sumsqs
+    shape = (n_groups, n_tiles)
+    return sums.view(shape).sum(dim=1), sumsqs.view(shape).sum(dim=1)
 
 
 # ---------------------------------------------------------------------------
