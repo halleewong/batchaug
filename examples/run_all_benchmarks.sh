@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run all benchmarks sequentially and save outputs to .log files.
 # Usage: conda run -n interseg3d bash examples/run_all_benchmarks.sh
+# benchmark_memory.py needs TorchIO v2 (pip install --pre torchio==2.0.0a2).
 
 set -e
 cd "$(dirname "$0")/.."
