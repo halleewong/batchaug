@@ -68,7 +68,6 @@ def __getattr__(name: str):
             from . import triton as _mod
         else:
             from . import pytorch as _mod
-        val = getattr(_mod, name)
-        globals()[name] = val  # cache for subsequent access
-        return val
+        # Not cached in globals(), so that set_backend() affects later accesses
+        return getattr(_mod, name)
     raise AttributeError(f"module 'batchaug' has no attribute {name!r}")
