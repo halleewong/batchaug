@@ -110,6 +110,40 @@ class TestComposeLazyAffine:
 # -----------------------------------------------------------------------
 
 
+class TestComposeLazyRotate:
+    """Lazy RandRotated must match eager and fuse with other geometric transforms."""
+
+    def test_matches_eager(self, vol, seg, device):
+        mode = {"vol": "bilinear", "seg": "nearest"}
+        t = batchaug.RandRotated(
+            keys=["vol", "seg"], prob=1.0, range_x=0.3, range_y=0.2, range_z=0.1,
+            mode=mode, padding_mode="border",
+        )
+        torch.manual_seed(7)
+        eager = t({"vol": vol.clone(), "seg": seg.clone()})
+        torch.manual_seed(7)
+        lazy = batchaug.Compose([t], lazy=True, mode=mode, padding_mode="border")(
+            {"vol": vol.clone(), "seg": seg.clone()}
+        )
+        assert torch.allclose(lazy["vol"], eager["vol"], atol=1e-5)
+        assert torch.equal(lazy["seg"], eager["seg"])
+
+    def test_fuses_with_affine(self, vol, monkeypatch):
+        calls = []
+        grid_sample = torch.nn.functional.grid_sample
+
+        def counting_grid_sample(*args, **kwargs):
+            calls.append(1)
+            return grid_sample(*args, **kwargs)
+
+        monkeypatch.setattr(torch.nn.functional, "grid_sample", counting_grid_sample)
+        batchaug.Compose([
+            batchaug.RandAffined(keys=["vol"], prob=1.0, rotate_range=0.2),
+            batchaug.RandRotated(keys=["vol"], prob=1.0, range_x=0.3),
+        ], lazy=True)({"vol": vol})
+        assert len(calls) == 1
+
+
 class TestComposeLazyFusion:
     """Fusing consecutive geometric transforms should match sequential eager."""
 
