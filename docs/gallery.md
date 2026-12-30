@@ -65,7 +65,7 @@ All transforms below use `prob=1.0` so the effect is visible on every subject. F
 ### `batchaug.RandScaleIntensityFixedMeand(keys=["vol"], prob=1.0, factors=0.5)`
 ![RandScaleIntensityFixedMean](../examples/gifs_brain/randscaleintensityfixedmean.gif)
 
-### `batchaug.RandConvd(keys=["vol"], prob=1.0, kernel_sizes=[3, 5, 7], mixing=False, rand_bias=True)`
+### `batchaug.Compose([batchaug.RandConvd(keys=["vol"], prob=1.0, kernel_sizes=[3, 5, 7], mixing=True), batchaug.ScaleIntensityd(keys=["vol"])])`
 ![RandConv](../examples/gifs_brain/randconv.gif)
 
 ## RandSimulateLowResolution mode comparison

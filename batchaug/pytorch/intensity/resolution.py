@@ -34,7 +34,7 @@ class RandSimulateLowResolution(BatchTransform):
         ``align_corners=False`` uses a cell-centered one, so the two steps don't
         compose cleanly. ``"nearest-exact"`` is also cell-centered, so the
         conventions match: it keeps the blocky "nearest" downsample look while
-        reducing the shift to <0.02 px for zoom factors of 0.6–0.9. (Worst case
+        reducing the shift to 0.05 px or less for zoom factors of 0.6–0.9. (Worst case
         is exactly zoom=0.5, where nearest quantization still leaves a -0.5 px
         residual.)
 

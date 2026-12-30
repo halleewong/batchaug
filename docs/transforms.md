@@ -35,15 +35,17 @@ BatchAug provides 22 transforms (each with a dict variant `*d`) and a `Compose` 
 
 **Fusible** = can be composed into a single `grid_sample` call via `Compose(lazy=True)`.
 
-## Geometric Transforms (Fusible)
+## Geometric Transforms
 
-These transforms remap spatial coordinates without modifying voxel values. In lazy mode, `Compose` fuses consecutive geometric transforms into a single 4x4 affine matrix and applies one `grid_sample` — reducing interpolation artifacts and saving compute.
+These transforms remap spatial coordinates. All except `Rand3DElastic` are fusible: in lazy mode, `Compose` fuses consecutive geometric transforms into a single 4x4 affine matrix and applies one `grid_sample` — reducing interpolation artifacts and saving compute.
 
 Each fusible transform implements `to_affine(params) -> (B, 4, 4)` in MONAI convention.
 
 ### RandRotate90 / RandRotate90d
 
 Rotate by 90-degree increments in a chosen spatial plane.
+
+The output always has the input's shape. If the plane is not square, the rotated volume is cropped and padded with zeros. If the two sides also differ by an odd number of voxels, the values are interpolated, including segmentation labels; to avoid this, use `Compose(lazy=True)` with `mode="nearest"` for the segmentation.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -75,9 +77,9 @@ Arbitrary-angle rotation. Simplified API wrapping `RandAffine` with only rotatio
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `prob` | float | 0.1 | Per-element probability |
-| `range_x` | float / tuple | 0.0 | Rotation range around X (H-W plane), radians |
+| `range_x` | float / tuple | 0.0 | Rotation range around X (W-D plane), radians |
 | `range_y` | float / tuple | 0.0 | Rotation range around Y (H-D plane) |
-| `range_z` | float / tuple | 0.0 | Rotation range around Z (W-D plane) |
+| `range_z` | float / tuple | 0.0 | Rotation range around Z (H-W plane) |
 | `mode` | str / dict | "bilinear" | Interpolation mode |
 | `padding_mode` | str / dict | "border" | Padding mode |
 
@@ -85,13 +87,15 @@ Arbitrary-angle rotation. Simplified API wrapping `RandAffine` with only rotatio
 
 Full affine: rotation + shear + translation + scale via `F.affine_grid` + `F.grid_sample`. Composition order: `I @ R @ Sh @ T @ Sc` (same as MONAI).
 
+Each range is a scalar or a list with one entry per axis. A `(low, high)` range must be inside a list; see [sampling.md](sampling.md#randaffine-range-parameters).
+
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `prob` | float | 0.1 | Per-element probability |
-| `rotate_range` | float / tuple | None | Euler angle range (radians). Scalar = symmetric for all 3 axes |
-| `shear_range` | float / tuple | None | 6 shear coefficients. Scalar = symmetric for all |
-| `translate_range` | float / tuple | None | Voxel translation range per axis |
-| `scale_range` | float / tuple | None | Scale factor range (added to 1.0) |
+| `rotate_range` | float / list | None | Euler angle range (radians). Scalar = symmetric for all 3 axes |
+| `shear_range` | float / list | None | 6 shear coefficients. Scalar = symmetric for all |
+| `translate_range` | float / list | None | Voxel translation range per axis |
+| `scale_range` | float / list | None | Scale factor range (added to 1.0) |
 | `mode` | str / dict | "bilinear" | Interpolation mode. Dict variant supports per-key (e.g. bilinear for vol, nearest for seg) |
 | `padding_mode` | str / dict | "zeros" | Padding mode. Same per-key support |
 
@@ -145,6 +149,7 @@ Simulates low scanner resolution by downsampling then upsampling. Requires two r
 | `zoom_range` | tuple(float,float) | (0.5, 1.0) | Scalar zoom factor range. 0.33 = 3x downsampling |
 | `downsample_mode` | str | "nearest-exact" | `F.interpolate` mode for downsampling. BatchAug default; pass `"nearest"` for MONAI parity — see [defaults.md](defaults.md) |
 | `upsample_mode` | str | "trilinear" | `F.interpolate` mode for upsampling |
+| `align_corners` | bool | False | Passed to `F.interpolate` for the modes that support it |
 
 ### RandConv / RandConvd
 
@@ -163,6 +168,7 @@ Two modes:
 | `mixing` | bool | False | Enable RC_mix blending mode |
 | `distribution` | str | "kaiming_normal" | Weight init: `"kaiming_normal"`, `"kaiming_uniform"`, or `"xavier_normal"` |
 | `rand_bias` | bool | False | Also randomise the conv bias |
+| `padding_mode` | str | "zeros" | Boundary padding: `"zeros"`, `"reflect"`, `"replicate"`, or `"circular"` |
 
 ### RandGaussianNoise / RandGaussianNoised
 
@@ -287,7 +293,7 @@ Deterministic intensity rescaling to [minv, maxv]. Always applied (no `prob` par
 | `minv` | float | 0.0 | Target minimum |
 | `maxv` | float | 1.0 | Target maximum |
 | `factor` | float | None | If set, multiplies by (1 + factor) instead of min-max scaling |
-| `channel_wise` | bool | True | Per-(batch, channel) vs per-batch min/max |
+| `channel_wise` | bool | True | Compute min/max per channel (True) or over all channels (False) of each batch element |
 
 ## Compose
 
@@ -297,11 +303,14 @@ Chains transforms with optional lazy geometric fusion.
 |---|---|---|---|
 | `transforms` | list | — | Ordered list of transforms |
 | `lazy` | bool | False | Enable lazy fusion of consecutive geometric transforms |
-| `mode` | dict | None | Per-key interpolation mode for fused grid_sample (e.g. `{"vol": "bilinear", "seg": "nearest"}`) |
+| `mode` | str / dict | "bilinear" | Interpolation mode of the fused `grid_sample`, for all keys or per key (e.g. `{"vol": "bilinear", "seg": "nearest"}`) |
+| `padding_mode` | str / dict | "zeros" | Padding mode of the fused `grid_sample`. Same per-key support |
 
 ### Lazy Fusion
 
-When `lazy=True`, consecutive geometric transforms (those with `to_affine`) are composed into a single `(B, 4, 4)` affine matrix and materialized with one `grid_sample` call when an intensity transform is encountered or the pipeline ends.
+When `lazy=True`, consecutive geometric transforms (those with `to_affine`) are composed into a single `(B, 4, 4)` affine matrix and materialized with one `grid_sample` call when a non-fusible transform is encountered or the pipeline ends.
+
+The fused call uses the `mode` and `padding_mode` of `Compose`. **Those set on the individual transforms are ignored in lazy mode**, so pass `mode={"seg": "nearest"}` to `Compose` to keep segmentation labels intact. Keys missing from a `mode` dict use `"bilinear"`.
 
 **Recommended pipeline order** (group all geometric transforms together):
 
