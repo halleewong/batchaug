@@ -5,7 +5,7 @@ import torch
 import triton
 import triton.language as tl
 
-from ...base import BatchDictTransform
+from ...base import BatchDictTransform, BatchTransform
 from ...pytorch.intensity.noise import RandRicianNoise as _PTRandRicianNoise
 
 _MAX_GRID_DIM = 65535
@@ -31,8 +31,7 @@ def _rician_noise_kernel(
 ):
     """Fused Rician noise: output = sqrt((input + n1)^2 + n2^2).
 
-    ``n1, n2 ~ N(mean, noise_std^2)`` generated in-kernel to avoid
-    materialising large noise tensors.
+    ``n1, n2 ~ N(mean, noise_std^2)`` are generated in the kernel.
 
     Grid: (B, cdiv(N_per_batch, BLOCK_SIZE)).
     """
@@ -66,20 +65,24 @@ def _rician_noise_kernel(
 class RandRicianNoise(_PTRandRicianNoise):
     """Triton-accelerated RandRicianNoise (same API as PyTorch version).
 
-    Generates both noise channels inside the kernel using ``tl.randn``,
-    avoiding materialisation of the two full-shape noise tensors.
+    Generates both noise channels inside the kernel using ``tl.randn``, so
+    ``sample_params`` stores a ``triton_seed`` instead of full-shape noise
+    tensors. All keys in a dict transform use the same seed and therefore
+    receive the same noise draw.
 
-    A ``triton_seed`` is stored in ``sample_params`` so that all keys in a
-    dict transform receive the same noise draw.
-
-    Falls back to the PyTorch version when ``relative=True`` (requires
-    per-element signal std, which needs an extra reduction pass).
+    Uses the PyTorch version when ``relative=True`` (requires per-element
+    signal std, which needs an extra reduction pass).
     """
 
     def sample_params(
         self, batch_size: int, shape: tuple[int, ...], device: torch.device
     ) -> dict:
-        params = super().sample_params(batch_size, shape, device)
+        if self.relative:
+            return super().sample_params(batch_size, shape, device)
+
+        # Get mask from BatchTransform (skip PyTorch's full-shape noise tensors)
+        params = BatchTransform.sample_params(self, batch_size, shape, device)
+        params["noise_std"] = self._sample_noise_std(batch_size, device)
         # Fixed seed so dict keys get the same noise pattern.
         params["triton_seed"] = int(torch.randint(0, 2**31, ()).item())
         return params
@@ -91,7 +94,7 @@ class RandRicianNoise(_PTRandRicianNoise):
 
         mask = params["mask"]
         noise_std = params["noise_std"]
-        seed = params.get("triton_seed", int(torch.randint(0, 2**31, ()).item()))
+        seed = params["triton_seed"]
 
         B = tensor.shape[0]
         N_per_batch = tensor[0].numel()

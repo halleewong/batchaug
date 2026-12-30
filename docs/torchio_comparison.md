@@ -3,7 +3,7 @@
 [TorchIO](https://github.com/TorchIO-project/torchio) v2 (pre-release) can also augment a `(B, C, H, W, D)` batch on the GPU with [parameters sampled per batch element](https://docs.torchio.org/2.0/concepts/per-instance-augmentation/). This page compares its speed and behavior with BatchAug.
 
 - **Similar speed** (0.8–1.0x) for affine and Gaussian blur at 128³ and 256³, and for elastic at 128³. Flip is also close (0.8–1.8x). TorchIO is slightly faster for some of these.
-- **BatchAug is faster** for noise (57–275x), rescaling (16–146x), gamma (2.8–3.3x) and bias field (2.6–5.3x).
+- **BatchAug is faster** for noise (57–527x), rescaling (16–146x), gamma (2.8–3.3x) and bias field (2.6–5.3x).
 - **BatchAug is generally faster on many small volumes** (B=32, 64³), except for low resolution.
 - **TorchIO is faster on two large volumes** (B=2, 256³) for elastic (0.6x).
 - **TorchIO's `Normalize` and `Standardize` share statistics across the batch**, whereas BatchAug's `ScaleIntensity` rescales each element separately ([details](#intensity-statistics)).
@@ -25,7 +25,7 @@ Each cell is BatchAug ms / TorchIO ms, with TorchIO time ÷ BatchAug time in par
 | `RandBiasField` / `BiasField`<sup>4</sup> | 0.60 / 1.58 (2.6x) | 0.47 / 1.38 (2.9x) | 0.09 / 0.48 (5.3x) | 0.49 / 1.38 (2.8x) |
 | `ScaleIntensity` / `Normalize`<sup>5</sup> | 0.83 / 48.66 (59x) | 0.65 / 13.05 (20x) | 0.10 / 1.63 (16x) | 0.67 / 97.79 (146x) |
 | `RandGaussianNoise` / `Noise` | 2.64 / 158.74 (60x) | 2.22 / 126.78 (57x) | 0.24 / 29.52 (123x) | 2.22 / 126.49 (57x) |
-| `RandRicianNoise` / `Noise(rician=True)` | 1.17 / 316.91 (271x) | 0.93 / 252.90 (272x) | 0.24 / 58.84 (245x) | 0.92 / 252.91 (275x) |
+| `RandRicianNoise` / `Noise(rician=True)` | 0.60 / 316.30 (527x) | 0.48 / 252.70 (526x) | 0.15 / 58.58 (391x) | 0.48 / 252.30 (526x) |
 
 Flip, affine and elastic are applied to a volume and a segmentation; the other transforms are applied to the volume only.
 

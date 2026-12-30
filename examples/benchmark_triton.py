@@ -1,7 +1,7 @@
 """Benchmark per-transform: PyTorch vs Triton backends.
 
 Measures wall-clock time for each Triton-accelerated transform against
-its PyTorch counterpart. Only benchmarks apply() — sample_params excluded.
+its PyTorch counterpart. Times the full call (sample_params + apply).
 
 Usage:
     conda run -n batchaug python examples/benchmark_triton.py 2>&1 | tee examples/benchmark_triton.log
@@ -79,30 +79,12 @@ def cuda_timer(fn, warmup=3, repeats=10):
     return times[len(times) // 2]
 
 
-def bench_transform(name, pt_cls, tr_cls, vol, pt_kwargs=None, tr_kwargs=None,
-                    pt_params_override=None, tr_params_override=None, repeats=10):
-    """Benchmark a single transform. Returns (pt_ms, tr_ms)."""
-    kwargs = pt_kwargs or {}
-    pt = pt_cls(prob=1.0, **kwargs)
-    tr = tr_cls(prob=1.0, **(tr_kwargs or kwargs))
-
-    B = vol.shape[0]
-    pt_params = pt.sample_params(B, vol.shape, vol.device)
-    if pt_params_override:
-        pt_params.update(pt_params_override)
-
-    # For Triton bias field, sample_params skips basis precomputation
-    tr_params = tr.sample_params(B, vol.shape, vol.device)
-    # Share the same random params (mask + transform-specific)
-    for k in pt_params:
-        if k in tr_params:
-            tr_params[k] = pt_params[k]
-        elif k != "basis":
-            tr_params[k] = pt_params[k]
-
-    pt_ms = cuda_timer(lambda: pt.apply(vol, pt_params), repeats=repeats)
-    tr_ms = cuda_timer(lambda: tr.apply(vol, tr_params), repeats=repeats)
-
+def bench_transform(pt_cls, tr_cls, vol, kwargs, repeats=10):
+    """Benchmark the full call of a single transform. Returns (pt_ms, tr_ms)."""
+    pt = pt_cls(**kwargs)
+    tr = tr_cls(**kwargs)
+    pt_ms = cuda_timer(lambda: pt(vol), repeats=repeats)
+    tr_ms = cuda_timer(lambda: tr(vol), repeats=repeats)
     return pt_ms, tr_ms
 
 
@@ -160,23 +142,12 @@ def main():
 
                 for name, pt_cls, tr_cls, kwargs in transforms:
                     try:
-                        # ScaleIntensity has no prob parameter in __init__,
-                        # use a different path
-                        if name == "ScaleIntensity":
-                            pt = pt_cls()
-                            tr = tr_cls()
-                            pt_params = pt.sample_params(B, vol.shape, vol.device)
-                            tr_params = dict(pt_params)
-                            pt_ms = cuda_timer(
-                                lambda: pt.apply(vol, pt_params), repeats=args.repeats
-                            )
-                            tr_ms = cuda_timer(
-                                lambda: tr.apply(vol, tr_params), repeats=args.repeats
-                            )
-                        else:
-                            pt_ms, tr_ms = bench_transform(
-                                name, pt_cls, tr_cls, vol, kwargs, repeats=args.repeats,
-                            )
+                        # ScaleIntensity always applies and has no prob argument
+                        if name != "ScaleIntensity":
+                            kwargs = {"prob": 1.0, **kwargs}
+                        pt_ms, tr_ms = bench_transform(
+                            pt_cls, tr_cls, vol, kwargs, repeats=args.repeats,
+                        )
 
                         speedup = pt_ms / tr_ms if tr_ms > 0 else float("inf")
                         print(f"{name:<24} {S:>4}³ {C:>3} {B:>3}  "

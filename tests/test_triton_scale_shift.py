@@ -167,6 +167,18 @@ class TestTritonRandRicianNoise:
         assert not torch.isnan(out).any()
         assert out.min() >= 0.0
 
+    def test_no_full_shape_noise_in_params(self, big_vol, device):
+        """The kernel generates the noise, so only per-element params are sampled."""
+        t = tr.RandRicianNoise(prob=1.0, std=0.1)
+        params = t.sample_params(big_vol.shape[0], big_vol.shape, device)
+        assert set(params) == {"mask", "noise_std", "triton_seed"}
+
+    def test_dict_keys_share_noise(self, big_vol, device):
+        t = tr.RandRicianNoised(keys=["a", "b"], prob=1.0, std=0.1, sample_std=False)
+        out = t({"a": big_vol, "b": big_vol.clone()})
+        assert torch.equal(out["a"], out["b"])
+        assert not torch.equal(out["a"], big_vol)
+
     def test_relative_falls_back_to_pytorch(self, big_vol, device):
         """relative=True uses PyTorch path — output must still be >= 0."""
         t = tr.RandRicianNoise(prob=1.0, std=0.1, relative=True)

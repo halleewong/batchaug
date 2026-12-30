@@ -2,9 +2,9 @@
 
 This page compares the peak GPU memory of BatchAug with [MONAI](https://github.com/Project-MONAI/MONAI) and [TorchIO](https://github.com/TorchIO-project/torchio) v2 (pre-release) when augmenting a batch of 5 volumes.
 
-- **Simple intensity transforms** (scaling, shifting, contrast, bias field) use about half the memory of MONAI.
+- **Simple intensity transforms** (scaling, shifting, contrast, bias field) and Rician noise use about half the memory of MONAI.
 - **Affine and elastic transforms** use more memory than MONAI with 1 channel (1.3–2.1x), and slightly less with 4 or 8 channels.
-- **Noise, sharpening and Gibbs noise** use more memory than MONAI: 1.5x for Gaussian and Rician noise, 2x for sharpening and 3.2x for Gibbs noise.
+- **Gaussian noise, sharpening and Gibbs noise** use more memory than MONAI: 1.5x for Gaussian noise, 2x for sharpening and 3.2x for Gibbs noise.
 - **Compared with TorchIO**, BatchAug uses the same amount of memory or less for every transform that has a TorchIO counterpart.
 
 ### Results
@@ -19,6 +19,7 @@ Each cell is BatchAug's peak memory divided by the other library's. **Values bel
 | `RandStdShiftIntensity` | 1, 4, 8 | 0.56x | – |
 | `RandAdjustContrast` | 1, 4, 8 | 0.5x | 0.33x |
 | `RandBiasField` | 1, 4, 8 | 0.5x | 0.5x |
+| `RandRicianNoise`<sup>2</sup> | 1, 4, 8 | 0.5x | 0.2x |
 | `DivisiblePad` | 1, 4, 8 | 0.5x | 1.0x |
 | `RandAxisFlip`, `RandRotate90` | 1, 4, 8 | 0.8x | – |
 | `RandSimulateLowResolution` | 1, 4, 8 | 0.8–0.95x | 0.3–0.5x |
@@ -29,11 +30,12 @@ Each cell is BatchAug's peak memory divided by the other library's. **Values bel
 | `Rand3DElastic` | 1 | 1.3–1.5x | 1.0x |
 | | 4, 8 | 0.8–0.95x | 0.65–0.7x |
 | `RandGaussianNoise` | 1, 4, 8 | 1.5x | 1.0x |
-| `RandRicianNoise` | 1, 4, 8 | 1.5x | 0.6x |
 | `RandGaussianSharpen` | 1, 4, 8 | 1.9–2.1x | – |
 | `RandGibbsNoise` | 1, 4, 8 | 3.1–3.2x | – |
 
 <sup>1</sup> Every transform was tested with 1, 4 and 8 channels. Affine and elastic transforms have separate rows for 1 channel and for 4 or 8 channels because their ratios depend on the number of channels: they need a sampling grid that is the same size for any number of channels, so it accounts for more of the memory when there is only 1 channel.
+
+<sup>2</sup> With the default `relative=False`. With `relative=True` or the PyTorch backend, `RandRicianNoise` also allocates two noise tensors the size of the input.
 
 "–" means that TorchIO has no matching transform. Low resolution, contrast, bias field and elastic use different algorithms in TorchIO; see [torchio_comparison.md](torchio_comparison.md) for the differences.
 

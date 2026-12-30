@@ -122,16 +122,17 @@ class RandRicianNoise(BatchTransform):
         self.relative = relative
         self.sample_std = sample_std
 
+    def _sample_noise_std(self, batch_size: int, device: torch.device) -> torch.Tensor:
+        """Return (B,) noise std: sampled from U(0, std), or fixed at std."""
+        if self.sample_std:
+            return torch.rand(batch_size, device=device) * self.std
+        return torch.full((batch_size,), self.std, device=device)
+
     def sample_params(
         self, batch_size: int, shape: tuple[int, ...], device: torch.device
     ) -> dict:
         params = super().sample_params(batch_size, shape, device)
-
-        if self.sample_std:
-            noise_std = torch.rand(batch_size, device=device) * self.std
-        else:
-            noise_std = torch.full((batch_size,), self.std, device=device)
-        params["noise_std"] = noise_std
+        params["noise_std"] = self._sample_noise_std(batch_size, device)
 
         # Pre-generate unit Gaussians — scaled by actual_std in apply().
         # Storing unit noise lets dict transforms share the same random

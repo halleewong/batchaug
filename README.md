@@ -6,11 +6,11 @@ Batched GPU augmentations for 3D medical imaging data. The API mirrors [MONAI](h
 
 See [docs/gallery.md](https://github.com/halleewong/batchaug/blob/main/docs/gallery.md) for per-transform visualizations with the init code used to generate each one.
 
-- **MONAI-compatible API** — drop-in replacements with matching output when B=1 (a few transforms default to [recommended fixes](#recommended-defaults-vs-monai-parity); one argument restores exact MONAI parity)
+- **MONAI-compatible API** — same transform names and argument conventions as MONAI. Given the same parameters, most transforms match MONAI's output; some defaults differ ([details](https://github.com/halleewong/batchaug/blob/main/docs/defaults.md))
 - **Independent augmentation across batch** (B dimension) — each batch element samples its own random parameters
 - **Same augmentation across channels** (C dimension) — all paired volumes get the same transform
 - **GPU-native** — all operations stay on CUDA, no CPU roundtrips
-- **Fast** — up to 1000x+ faster than MONAI per-sample loops depending on the transform ([benchmarks](#benchmarks))
+- **Fast** — over 1000x faster than MONAI per-sample loops for some transforms ([benchmarks](#benchmarks))
 - **Auto backend selection** — Triton fused kernels where they are usually faster, PyTorch/cuDNN elsewhere
 - **dtype support** — works with both `float32` and `bfloat16`
 
@@ -58,7 +58,7 @@ python -m pytest tests/ -v
 
 ## Documentation
 
-The [docs folder](https://github.com/halleewong/batchaug/tree/main/docs) has a reference for every transform, an image gallery, and pages on parameter sampling, defaults, data types, GPU memory and TorchIO. The [examples folder](https://github.com/halleewong/batchaug/tree/main/examples) has the benchmark scripts and a visualization notebook.
+The [docs folder](https://github.com/halleewong/batchaug/tree/main/docs) has a reference for every transform, an image gallery, and pages on parameter sampling, default settings and data types. It also has a [comparison to TorchIO](https://github.com/halleewong/batchaug/blob/main/docs/torchio_comparison.md) and a [comparison of GPU memory use](https://github.com/halleewong/batchaug/blob/main/docs/memory.md) with MONAI and TorchIO. The [examples folder](https://github.com/halleewong/batchaug/tree/main/examples) has the benchmark scripts and a visualization notebook.
 
 ## Usage
 
@@ -97,7 +97,7 @@ task_augs = batchaug.Compose(
 augmented_batch = task_augs(batch)
 ```
 
-With `lazy=True`, geometric transforms (rotations, flips, affines) are fused into a single `grid_sample` call, avoiding redundant interpolation. Intensity transforms are applied eagerly at their position in the pipeline.
+With `lazy=True`, geometric transforms (rotations, flips, affines) are fused into a single `grid_sample` call, avoiding redundant interpolation. The fused call uses the `mode` and `padding_mode` passed to `Compose`, not those of the individual transforms. Intensity transforms are applied eagerly at their position in the pipeline.
 
 This replaces the slow per-sample loop required by MONAI:
 
@@ -117,6 +117,7 @@ augmented = {k: torch.stack(v) for k, v in augmented.items()}
 The same parameters are used for each channel within a batch element. To perform data augmentation independently across channels, simply reshape the data to merge the B and C dimensions (into the B dimension), apply the augmentation, then reshape back:
 
 ```python
+# t is any transform, e.g. batchaug.RandGaussianNoise(prob=0.5)
 # For independent channel augmentation, merge B and C dims
 B, C = vol.shape[:2]
 vol = vol.view(B * C, 1, *vol.shape[2:])  # (B*C, 1, H, W, D)
@@ -149,9 +150,9 @@ BatchAug includes two backends: a pure **PyTorch** backend and a **Triton** back
 
 | Transform | Default backend | Why |
 |-----------|----------------|-----|
-| `ScaleIntensity` | Triton | Fused min/max reduction + rescale (3.7–4.9x faster) |
-| `RandAdjustContrast` | Triton | Fused normalize + pow + denormalize (3.0–5.7x faster) |
-| `RandBiasField` | Triton | On-the-fly Legendre polynomial eval avoids large basis tensor (3–10x faster) |
+| `ScaleIntensity` | Triton | Fused min/max reduction + rescale |
+| `RandAdjustContrast` | Triton | Fused normalize + pow + denormalize |
+| `RandBiasField` | Triton | On-the-fly Legendre polynomial eval avoids large basis tensor |
 | `RandRicianNoise` | Triton | Noise generated inside the kernel |
 | `RandScaleIntensity`, `RandShiftIntensity`, `RandStdShiftIntensity`, `RandScaleIntensityFixedMean` | Triton | Fused elementwise kernels |
 | `RandGaussianSmooth` | PyTorch | cuDNN's conv3d is faster than custom Triton separable conv |
@@ -164,10 +165,10 @@ This happens transparently — `batchaug.ScaleIntensity` resolves to the Triton 
 ```python
 import batchaug
 
-# Force a specific backend
+# Choose the backend for transforms created after this call
 batchaug.set_backend("pytorch")  # always use PyTorch
-batchaug.set_backend("triton")   # always use Triton
-batchaug.set_backend("auto")     # auto-select (default)
+batchaug.set_backend("triton")   # use Triton for every transform that has a Triton version, PyTorch for the rest
+batchaug.set_backend("auto")     # use the backend that is usually faster for each transform (default)
 
 # Or import from a specific backend directly
 from batchaug.pytorch import ScaleIntensity   # PyTorch version
@@ -180,7 +181,7 @@ Per-transform speedup over MONAI's per-sample loop on GPU, using the default aut
 
 | Transform | MONAI (ms) | BatchAug (ms) | Speedup |
 |-----------|-----------|--------------|---------|
-| RandRicianNoise | 1969.2 | 1.2 | **1700x** |
+| RandRicianNoise | 1967.9 | 0.6 | **3383x** |
 | RandBiasField | 745.4 | 0.6 | **1262x** |
 | RandStdShiftIntensity | 419.1 | 0.8 | **496x** |
 | RandGaussianNoise | 980.4 | 2.6 | **372x** |
@@ -206,19 +207,24 @@ MONAI timings for CPU-bound transforms (e.g. noise and bias field) depend on the
 
 Compared with TorchIO v2 (2.0.0a2, pre-release), BatchAug has similar speed for flip, affine and Gaussian blur at 128³ and 256³, and is faster for noise, gamma and intensity rescaling. TorchIO is faster for elastic on small batches of large volumes (B=2, 256³). See [docs/torchio_comparison.md](https://github.com/halleewong/batchaug/blob/main/docs/torchio_comparison.md) for timings and differences in behavior.
 
-The Triton backend provides additional speedups over the PyTorch backend for select transforms:
+The Triton backend provides additional speedups over the PyTorch backend for these transforms:
 
 | Transform | Triton vs PyTorch | Why |
 |-----------|------------------|-----|
-| RandBiasField | 3–10x | On-the-fly Legendre eval avoids large basis tensor |
-| ScaleIntensity | 3.7–4.9x | Fused min/max reduction + rescale |
-| RandAdjustContrast | 3.0–5.7x | Fused normalize + pow + denormalize |
+| RandBiasField | 4.1–18.7x | On-the-fly Legendre eval avoids large basis tensor |
+| RandRicianNoise | 5.0–12.9x | Fused noise generation + magnitude |
+| RandAdjustContrast | 2.5–5.7x | Fused normalize + pow + denormalize |
+| ScaleIntensity | 3.3–4.8x | Fused min/max reduction + rescale |
+| RandScaleIntensityFixedMean | 1.3–3.4x | Fused mean reduction + rescale |
+| RandScaleIntensity | 1.5–2.5x | Fused elementwise kernel |
+| RandShiftIntensity | 1.4–2.4x | Fused elementwise kernel |
+| RandStdShiftIntensity | 0.7–2.0x | Fused std reduction + shift |
 
-Measured on an NVIDIA L40S at 128³ and 256³ with B=4–8 and C=1–4.
+Measured on an NVIDIA L40S at 128³ and 256³ with B=4–8 and C=1–4. Timings include parameter sampling. Ranges cover all sizes over 3 runs of `examples/benchmark_triton.py`.
 
 ### Available Transforms
 
-See [docs/gallery.md](https://github.com/halleewong/batchaug/blob/main/docs/gallery.md) for visualizations of each transform on example data (brain MRI).
+See [docs/gallery.md](https://github.com/halleewong/batchaug/blob/main/docs/gallery.md) for visualizations of each random transform on example data (brain MRI).
 
 **Composition**
 
@@ -266,7 +272,7 @@ See [docs/gallery.md](https://github.com/halleewong/batchaug/blob/main/docs/gall
 
 ## Recommended Defaults vs MONAI Parity
 
-BatchAug's API mirrors MONAI, and for almost every transform the defaults match MONAI exactly. For a few transforms, though, we believe MONAI's defaults have a subtle bug or undesirable behavior, so **BatchAug defaults to our recommended fix instead of MONAI's value**. Each of these is a single argument away from exact MONAI parity — the table below lists the override to pass if you need bit-for-bit MONAI behavior.
+BatchAug's API mirrors MONAI, but some defaults differ. For the three transforms below, we believe MONAI's defaults have a subtle bug or undesirable behavior, so **BatchAug defaults to our recommended fix instead of MONAI's value**. Each of these is a single argument away from exact MONAI parity — the table below lists the override to pass if you need MONAI's behavior. [docs/defaults.md](https://github.com/halleewong/batchaug/blob/main/docs/defaults.md#other-differences-from-monai) lists the other differences, such as the default `padding_mode` of `RandAffine`.
 
 | Transform | Argument | BatchAug default | MONAI parity |
 |---|---|---|---|
@@ -280,7 +286,7 @@ MONAI's `downsample_mode="nearest"` paired with `upsample_mode="trilinear"` shif
 
 ![nearest/trilinear (MONAI default)](https://raw.githubusercontent.com/halleewong/batchaug/main/examples/gifs_brain/randsimulatelowresolution_nearest_trilinear.gif)
 
-BatchAug defaults to **`downsample_mode="nearest-exact"`**, which is also cell-centered so the two steps compose cleanly — it keeps the blocky "nearest" look while bringing the shift to <0.02 px (zoom 0.6–0.9):
+BatchAug defaults to **`downsample_mode="nearest-exact"`**, which is also cell-centered so the two steps compose cleanly — it keeps the blocky "nearest" look while reducing the shift to 0.05 px or less (zoom 0.6–0.9):
 
 ![nearest-exact/trilinear (BatchAug default)](https://raw.githubusercontent.com/halleewong/batchaug/main/examples/gifs_brain/randsimulatelowresolution_nearest-exact_trilinear.gif)
 

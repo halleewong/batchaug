@@ -66,7 +66,8 @@ class TestRandRicianNoiseSampling:
 
     def test_unit_noise_tensors_shape(self, device):
         B, C, H, W, D = 4, 2, 8, 8, 8
-        t = batchaug.RandRicianNoise(prob=1.0, std=0.1)
+        # The Triton version samples a seed instead of noise tensors.
+        t = pt.RandRicianNoise(prob=1.0, std=0.1)
         params = t.sample_params(B, (B, C, H, W, D), device)
         assert params["u1"].shape == (B, C, H, W, D)
         assert params["u2"].shape == (B, C, H, W, D)

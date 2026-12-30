@@ -76,8 +76,7 @@ The peaks in MB are for a **batch of 5 single-channel 128³ volumes**. The ratio
 | `RandAffine`, `RandRotate`, `RandZoom` | 320 | 300 | 0.72–0.85x |
 | `Rand3DElastic` | 400 | 400 | 0.72–0.92x |
 | `RandConv` | 80 | 100 | 1.00x |
-| `RandRicianNoise` | 120 | 140 | 1.00x |
-| `RandScaleIntensityFixedMean`, `RandStdShiftIntensity` | 40 | 60 | 1.00x |
+| `RandRicianNoise`, `RandScaleIntensityFixedMean`, `RandStdShiftIntensity` | 40 | 60 | 1.00x |
 | `RandGibbsNoise` | 410 | 450 | 1.04–1.05x |
 
 - **Peak (MB)** does not count the input tensors, as in [memory.md](memory.md). The inputs take 40 MB in `float32` and 20 MB in `bfloat16`, or twice that for the geometric transforms and `DivisiblePad`, which also transform a segmentation.
