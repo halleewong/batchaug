@@ -99,6 +99,23 @@ class TestRandAffineMatchesMONAI:
         assert torch.equal(ba_out, vol[:1])
 
 
+class TestRandAffinePartialRanges:
+    """Axes without a range entry are left unchanged, as in MONAI."""
+
+    def test_scale(self, device):
+        t = batchaug.RandAffine(prob=1.0, scale_range=[(0.1, 0.1)])
+        affine = t.sample_params(2, (2, 1, 8, 8, 8), device)["affine"]
+        expected = torch.diag(torch.tensor([1.1, 1.0, 1.0, 1.0], device=device))
+        assert torch.allclose(affine, expected.expand(2, -1, -1))
+
+    def test_translate(self, device):
+        t = batchaug.RandAffine(prob=1.0, translate_range=[(2.0, 2.0)])
+        affine = t.sample_params(2, (2, 1, 8, 8, 8), device)["affine"]
+        expected = torch.eye(4, device=device)
+        expected[0, 3] = 2.0
+        assert torch.allclose(affine, expected.expand(2, -1, -1))
+
+
 class TestRandAffineBatchIndependence:
     """B>1: each element gets different affine."""
 

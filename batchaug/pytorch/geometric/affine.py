@@ -123,7 +123,10 @@ def _sample_range(
     """Sample per-axis parameters from MONAI-style range specs.
 
     Args:
-        param_range: float, tuple, or tuple-of-tuples.
+        param_range: float ``r`` (every axis is ``U(-r, r)``), or a sequence with
+            one entry per axis, each a float ``r``, a ``(low, high)`` tuple or
+            None. Axes with None or without an entry are not changed. A flat
+            ``(a, b)`` is therefore two per-axis entries, not one range.
         ndim: Number of spatial dimensions (3).
         batch_size: B.
         device: Torch device.
@@ -135,11 +138,11 @@ def _sample_range(
     if isinstance(param_range, (int, float)):
         param_range = [param_range] * ndim
 
-    result = torch.zeros(batch_size, ndim, device=device)
+    result = torch.full((batch_size, ndim), add_scalar, device=device)
     for i, spec in enumerate(param_range):
         if spec is None:
-            result[:, i] = add_scalar
-        elif isinstance(spec, (int, float)):
+            continue
+        if isinstance(spec, (int, float)):
             result[:, i] = (
                 torch.rand(batch_size, device=device) * 2 * spec - spec + add_scalar
             )
