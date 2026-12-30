@@ -3,7 +3,8 @@
 from ..pytorch import *  # noqa: F401, F403
 from ..pytorch import __all__
 
-# Override with Triton-accelerated versions (only those faster than cuDNN/PyTorch)
+# Override with every Triton version. The "auto" backend uses PyTorch for the ones
+# where cuDNN is faster (see _AUTO_USES_PYTORCH in batchaug/__init__.py).
 from .intensity.contrast import (  # noqa: F811
     RandAdjustContrast,
     RandAdjustContrastd,
@@ -22,11 +23,8 @@ from .intensity.scale_shift import (  # noqa: F811
     RandScaleIntensityFixedMeand,
 )
 from .intensity.rician_noise import RandRicianNoise, RandRicianNoised  # noqa: F811
+from .intensity.sharpen import RandGaussianSharpen, RandGaussianSharpend  # noqa: F811
+from .intensity.smooth import RandGaussianSmooth, RandGaussianSmoothd  # noqa: F811
 
-# NOTE: Triton smooth/sharpen kernels exist but are NOT exported by default
-# because cuDNN's conv3d is faster. They are available for explicit use via:
-#   from batchaug.triton.intensity.smooth import RandGaussianSmooth
-#   from batchaug.triton.intensity.sharpen import RandGaussianSharpen
-#
 # NOTE: RandFlip, RandRotate, RandZoom use grid_sample / torch.flip and do
 # not benefit from Triton kernels — re-exported from pytorch above.

@@ -50,6 +50,15 @@ _TRANSFORM_NAMES = [
     "RandZoomd",
 ]
 
+# Transforms with a Triton version that the "auto" backend does not use, because
+# cuDNN's conv3d is usually faster.
+_AUTO_USES_PYTORCH = {
+    "RandGaussianSmooth",
+    "RandGaussianSmoothd",
+    "RandGaussianSharpen",
+    "RandGaussianSharpend",
+}
+
 __all__ = [
     "BatchTransform",
     "BatchDictTransform",
@@ -64,6 +73,8 @@ __all__ = [
 def __getattr__(name: str):
     if name in _TRANSFORM_NAMES:
         backend = resolve_backend()
+        if get_backend() == "auto" and name in _AUTO_USES_PYTORCH:
+            backend = "pytorch"
         if backend == "triton":
             from . import triton as _mod
         else:

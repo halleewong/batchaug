@@ -4,7 +4,14 @@ _backend = "auto"
 
 
 def set_backend(name: str) -> None:
-    """Set the active backend."""
+    """Set the active backend, for transforms created after this call.
+
+    - ``"auto"`` (default): Triton where it is usually faster and installed,
+      PyTorch otherwise.
+    - ``"pytorch"``: PyTorch for every transform.
+    - ``"triton"``: Triton for every transform that has a Triton version, and
+      PyTorch for the rest. Accessing a transform fails if Triton is not installed.
+    """
     global _backend
     if name not in ("auto", "pytorch", "triton"):
         raise ValueError(f"Unknown backend {name!r}, expected 'auto', 'pytorch', or 'triton'")
