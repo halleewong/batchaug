@@ -66,7 +66,7 @@ All inputs have shape `(B, C, H, W, D)` where B is the batch size and C is the n
 
 ### Task Augmentation
 
-Sometimes it is useful to apply the same augmentations across a set of volumes and segmentations from the same dataset — i.e., *task augmentations* as in [UniverSeg](https://arxiv.org/abs/2304.06131), [Tyche](https://arxiv.org/abs/2401.13650), and [MultiverSeg](https://arxiv.org/abs/2412.15058). In this setting, the channel dimension stores different examples from the same task. 
+Sometimes it is useful to apply the same augmentations across a set of volumes and segmentations from the same dataset — i.e., *task augmentations* as in [UniverSeg](https://arxiv.org/abs/2304.06131), [Tyche](https://arxiv.org/abs/2401.13650), [MultiverSeg](https://arxiv.org/abs/2412.15058), and [Segmento](https://arxiv.org/abs/2612.18696). In this setting, the channel dimension stores different examples from the same task. 
 
 `BatchAug` samples parameters independently for each entry in the batch, then applies the same transformation to every entry along the channel dimension. Dictionary transforms apply the same augmentation to all keys, so paired data (e.g. vol + seg) stays aligned. For more details on parameter sampling, see [docs/sampling.md](https://github.com/halleewong/batchaug/blob/main/docs/sampling.md).
 
