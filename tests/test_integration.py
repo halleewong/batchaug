@@ -1,6 +1,6 @@
 """Integration tests: full pipeline smoke tests, lazy vs eager, bfloat16.
 
-Tests the full augmentation pipeline from examples/pipeline.yml:
+Tests a full augmentation pipeline:
   RandRotate90d, RandAxisFlipd, RandAffined,
   RandSimulateLowResolutiond, RandGaussianNoised, RandBiasFieldd,
   RandGibbsNoised, RandAdjustContrastd, RandGaussianSmoothd,
@@ -19,7 +19,7 @@ import batchaug
 
 
 def _make_pipeline(lazy=False):
-    """Build the full pipeline from examples/pipeline.yml."""
+    """Build the full pipeline."""
     transforms = [
         batchaug.RandRotate90d(
             keys=["vol", "seg"], prob=0.15, max_k=3, spatial_axes=(0, 1),

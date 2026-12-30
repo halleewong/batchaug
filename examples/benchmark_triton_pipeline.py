@@ -1,8 +1,8 @@
 """Benchmark full pipeline: MONAI vs PyTorch-only batchaug vs best-of-both (Triton+PyTorch).
 
-The "best" pipeline uses Triton kernels for ScaleIntensity, RandAdjustContrast,
-and RandBiasField (where Triton is faster), and PyTorch/cuDNN for everything
-else (smooth, sharpen, geometric, noise, gibbs, resolution).
+In this pipeline, the "best" version uses Triton kernels for ScaleIntensity,
+RandAdjustContrast and RandBiasField, and PyTorch/cuDNN for everything else
+(smooth, sharpen, geometric, noise, gibbs, resolution).
 
 This is what `batchaug.*` auto-dispatches to when Triton is installed.
 

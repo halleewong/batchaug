@@ -1,6 +1,6 @@
 """Benchmark full augmentation pipeline: MONAI per-sample loop vs batchaug eager vs lazy.
 
-Measures wall-clock time and peak GPU memory for the full pipeline from tests/pipeline.yml.
+Measures wall-clock time and peak GPU memory for a full augmentation pipeline.
 
 Usage:
     conda run -n interseg3d python examples/benchmark_pipeline.py 2>&1 | tee examples/benchmark_pipeline.log
@@ -64,7 +64,7 @@ def try_allocate(B, C, S):
 # ---------------------------------------------------------------------------
 
 def make_monai_pipeline():
-    """Build the equivalent MONAI pipeline matching pipeline.yml."""
+    """Build the equivalent MONAI pipeline."""
     return monai.transforms.Compose([
         monai.transforms.RandRotate90d(
             keys=["vol", "seg"], prob=0.15, max_k=3, spatial_axes=(0, 1),
@@ -102,7 +102,7 @@ def make_monai_pipeline():
 
 
 def make_batchaug_pipeline(lazy=False):
-    """Build the batchaug pipeline matching examples/pipeline.yml."""
+    """Build the batchaug pipeline."""
     transforms = [
         batchaug.RandRotate90d(
             keys=["vol", "seg"], prob=0.15, max_k=3, spatial_axes=(0, 1),
@@ -370,11 +370,11 @@ def main():
     )
     parser.add_argument(
         "--batch_sizes", type=int, nargs="+", default=[1, 2, 5],
-        help="Batch sizes to sweep (default: 1 2 4 8)",
+        help="Batch sizes to sweep (default: 1 2 5)",
     )
     parser.add_argument(
         "--spatial_sizes", type=int, nargs="+", default=[128, 256, 512],
-        help="Spatial sizes to sweep (default: 64 128)",
+        help="Spatial sizes to sweep (default: 128 256 512)",
     )
     parser.add_argument(
         "--channels", type=int, nargs="+", default=[1, 4],

@@ -2,7 +2,7 @@
 # Create a fresh conda environment, install batchaug, and run the tests.
 #
 # Usage:
-#   bash scripts/setup_and_test.sh
+#   bash tests/setup_and_test.sh
 #
 set -e
 
@@ -26,8 +26,8 @@ conda activate "$ENV_NAME"
 echo "Installing PyTorch with CUDA..."
 pip install torch --index-url https://download.pytorch.org/whl/cu124
 
-echo "Installing batchaug with test and triton extras..."
-pip install -e "${PROJECT_DIR}[test,triton]"
+echo "Installing batchaug with test extras..."
+pip install -e "${PROJECT_DIR}[test]"
 
 echo "Running tests..."
 python -m pytest "${PROJECT_DIR}/tests/" -v

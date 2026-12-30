@@ -2,9 +2,9 @@
 
 MONAI's GaussianSmooth/GaussianSharpen convolve with implicit zero-padding, so
 voxels within `kernel_size // 2` of an edge average in zeros and pick up a dark
-halo (and an inverted bright halo for the unsharp-mask sharpen). The new
-`padding_mode` argument (default None = MONAI behaviour) lets you pad with
-`"reflect"` or `"replicate"` instead, which removes the halo.
+halo (and an inverted bright halo for the unsharp-mask sharpen). The
+`padding_mode` argument pads with `"reflect"` (the default) or `"replicate"`
+instead, which removes the halo. None gives the MONAI behaviour.
 
 To make the halo obvious we use a synthetic *coarse checkerboard* that is bright
 all the way to the volume boundary — a real medical volume cropped to background
