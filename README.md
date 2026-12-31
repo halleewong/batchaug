@@ -1,5 +1,9 @@
 # BatchAug
 
+[![PyPI version](https://img.shields.io/pypi/v/batchaug.svg)](https://pypi.org/project/batchaug/) 
+[![PyPI Downloads](https://static.pepy.tech/personalized-badge/batchaug?period=total&units=INTERNATIONAL_SYSTEM&left_color=GREY&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/batchaug)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/halleewong/batchaug/blob/main/LICENSE)
+
 Batched GPU augmentations for 3D medical imaging data. The API mirrors [MONAI](https://github.com/Project-MONAI/MONAI) but performs augmentations over an entire batch at once, sampling independent random parameters per batch element (similar to [Kornia](https://github.com/kornia/kornia) for 2D). Like MONAI, dictionary transforms apply the same augmentation to volumes and segmentations, keeping paired data aligned. The package provides both PyTorch and Triton backends and automatically selects a default for each transform based on benchmarks.
 
 ![BatchAug transforms applied to OASIS T1 brain MRI](https://raw.githubusercontent.com/halleewong/batchaug/main/examples/gifs_brain/combined_small.gif)
